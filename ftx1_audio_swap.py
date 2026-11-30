@@ -1,5 +1,5 @@
 #
-# ftx1_audio_swap.py : FTX-1 USB Audio L/R swapper for WSJT-X (Ver.2.3)
+# ftx1_audio_swap.py : FTX-1 USB Audio L/R swapper for WSJT-X (Ver.2.4)
 #
 # The FTX-1 USB audio device routes MAIN/SUB receive audio to the
 # LEFT/RIGHT channels according to the band combination, not to the
@@ -79,7 +79,7 @@ import time
 from logging.handlers import RotatingFileHandler
 
 # --- Setting (defaults, each can be overridden on the command line) ---
-VERSION = '2.3'
+VERSION = '2.4'
 RIGCTLD_HOST = '127.0.0.1'
 RIGCTLD_PORT = 4534
 POLL_INTERVAL_SEC = 2.0
@@ -131,7 +131,7 @@ def find_config_dir():
 
 # --- Is Equalizer APO installed on the capture device WSJT-X listens to? (Ver.2.3) ---
 APO_CHECK_INTERVAL_SEC = 300.0
-APO_DEVICE_NAME = 'USB Audio'    # part of the capture device's adapter name
+APO_DEVICE_NAME = 'USB Audio Device'    # adapter name of the capture device (exact match)
 APO_CLSID = '{EACD2258-FCAC-4FF4-B36D-419E924A6D79}'   # Equalizer APO (EqualizerAPO.dll)
 MMDEVICES_CAPTURE = r'SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture'
 ADAPTER_NAME_PROP = '{b3f8fa53-0004-438e-9003-51a46e139bfc},6'
@@ -167,9 +167,9 @@ def has_apo(winreg, base, dev, flags):
     return False
 
 
-def check_apo(name_part):
+def check_apo(device_name):
     """Is Equalizer APO installed on every active capture device whose adapter
-    name contains name_part? Returns (state, detail): 'ok'; 'missing' (an active
+    name is device_name (whole name, case-insensitive)? Returns (state, detail): 'ok'; 'missing' (an active
     device without APO); 'nodevice' (no such active device: the radio is off or
     unplugged); 'error' (the registry could not be read, not a verdict)."""
     try:
@@ -196,7 +196,7 @@ def check_apo(name_part):
                         adapter = str(winreg.QueryValueEx(key, ADAPTER_NAME_PROP)[0])
                 except FileNotFoundError:
                     continue
-                if name_part.lower() not in adapter.lower():
+                if adapter.lower() != device_name.lower():
                     continue
                 name = f'{adapter} {dev}'
                 found.append(name)
@@ -208,7 +208,7 @@ def check_apo(name_part):
         return 'missing', ', '.join(missing)
     if found:
         return 'ok', ', '.join(found)
-    return 'nodevice', f'no active capture device with "{name_part}" in its adapter name'
+    return 'nodevice', f'no active capture device with the adapter name "{device_name}"'
 
 
 def check_include(swap_path):
@@ -253,10 +253,10 @@ WARNING_EFFECT = ('L/R の入れ替えとミュートが効かず、WSJT-X に�
                   '（PSK Reporter に誤った受信レポートが出るおそれがあります）。\n\n')
 
 
-def show_apo_warning(name_part):
+def show_apo_warning(device_name):
     show_message_box(
         'ftx1_audio_swap: Equalizer APO が外れています',
-        f'「{name_part}」の録音デバイスに Equalizer APO が適用されていません。\n' + WARNING_EFFECT +
+        f'「{device_name}」の録音デバイスに Equalizer APO が適用されていません。\n' + WARNING_EFFECT +
         'Equalizer APO の DeviceSelector.exe で、Capture devices の該当デバイスに'
         'チェックを入れてOKを押し、Windows を再起動してください。')
 
@@ -690,8 +690,8 @@ def parse_args(argv=None):
     p.add_argument('--no-apo-check', action='store_true',
                    help='do not check whether Equalizer APO is installed on the capture device')
     p.add_argument('--apo-device', default=APO_DEVICE_NAME,
-                   help='part of the adapter name of the capture device WSJT-X listens to '
-                        '(default: USB Audio)')
+                   help='adapter name (whole name) of the capture device WSJT-X listens to '
+                        '(default: USB Audio Device)')
     p.add_argument('--dry-run', action='store_true',
                    help='log decisions only, do not write swap.txt')
     p.add_argument('--once', action='store_true',
